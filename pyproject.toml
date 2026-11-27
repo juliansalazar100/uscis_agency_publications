@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools", "setuptools-scm"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uscis_agency_publications"
+version = "0.1.0"
+authors = [{name = "Julián Andrés Salazar"}]
+description = "Frecuencia de ilegales y sus variantes en las publicaciones de la agencia de inmigración de EE. UU., 1892-1995"
+requires-python = ">3.8"
+dependencies = [
+    "pandas",
+    "requests",
+    "beautifulsoup4",
+    "pypdf",
+    "jupyter"
+]
+
+[tool.setuptools.packages.find]
+where = ["src/"]
