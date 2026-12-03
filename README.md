@@ -7,7 +7,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 | Fase | Qué hace | Estado |
 |---|---|---|
 | **1. Entendimiento del negocio y carga de datos** | Marco del proyecto, diccionario de datos y notebook que arma el corpus desde el catálogo de la biblioteca | Entregada |
-| **2. Preprocesamiento y análisis exploratorio** | Limpieza del texto OCR, normalización de los términos y conteos por año | Pendiente |
+| **2. Preprocesamiento y análisis exploratorio** | Limpieza del texto OCR, normalización de los términos y conteos por año | Entregada |
 | **3. Modelamiento** | Series normalizadas, puntos de cambio y contextos de cada término (n-gramas, embeddings, tópicos) | Pendiente |
 | **4. Despliegue** | Tablero con las series | Pendiente |
 | **5. Evaluación y entrega final** | Revisión contra los criterios de éxito e informe | Pendiente |
@@ -25,6 +25,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 - [Entorno](#entorno)
 - [Cómo correr la carga](#correr)
 - [Fase 1: carga de datos](#fase-1)
+- [Fase 2: preprocesamiento y análisis exploratorio](#fase-2)
 - [Archivos de salida](#salidas)
 - [Requisitos de software](#software)
 - [Advertencias conocidas](#advertencias)
@@ -40,14 +41,20 @@ uscis_agency_publications/
 ├── data/                                  # se crea al correr la carga
 │   ├── pdf/                               # 240 PDF descargados (no se suben, ver .gitignore)
 │   ├── catalogo_fase1.csv                 # un registro por archivo PDF
-│   └── corpus_fase1.csv.gz                # una fila por página con su texto
+│   ├── corpus_fase1.csv.gz                # una fila por página con su texto
+│   ├── corpus_fase2.csv.gz                # páginas con el texto limpio
+│   ├── menciones_fase2.csv                # una fila por mención de un término
+│   ├── frecuencias_anio_fase2.csv         # frecuencia de cada término por año
+│   ├── frecuencias_coleccion_fase2.csv    # frecuencia de cada término por colección
+│   └── muestra_revision_fase2.csv         # 200 menciones para revisar a mano
 ├── docs/
 │   ├── business_understanding/
 │   │   └── project_charter.md             # marco del proyecto (fase 1)
 │   ├── data/
 │   │   ├── data_dictionary.md             # diccionario de datos (fase 1)
-│   │   ├── data_definition.md
-│   │   └── data_summary.md
+│   │   ├── data_definition.md             # definición de los datos (fase 2)
+│   │   ├── data_summary.md                # reporte del análisis exploratorio (fase 2)
+│   │   └── figuras/                       # gráficos del reporte
 │   ├── modeling/
 │   ├── deployment/
 │   └── acceptance/
@@ -56,6 +63,7 @@ uscis_agency_publications/
 │   │   └── carga_datos.ipynb              # notebook de la fase 1
 │   ├── preprocessing/
 │   ├── eda/
+│   │   └── analisis_exploratorio.ipynb    # notebook de la fase 2
 │   ├── training/
 │   └── evaluation/
 ├── src/nombre_paquete/                    # paquete de la plantilla, se llena en fases siguientes
@@ -97,10 +105,10 @@ La página de USCIS bloquea las peticiones automáticas, por eso el notebook no 
 Python 3.10 o superior. Las dependencias están en `pyproject.toml`:
 
 ```bash
-pip install pandas requests beautifulsoup4 pypdf jupyter
+pip install pandas requests truststore beautifulsoup4 pypdf matplotlib seaborn scikit-learn jupyter
 ```
 
-El notebook también corre en Google Colab, que ya trae todo menos `pypdf` (`!pip install pypdf`).
+El notebook también corre en Google Colab, que ya trae todo menos `pypdf` y `truststore` (`!pip install pypdf truststore`).
 
 [↑ Volver a la tabla de contenido](#toc)
 
@@ -116,7 +124,7 @@ jupyter nbconvert --to notebook --execute --inplace carga_datos.ipynb
 
 o abrir `carga_datos.ipynb` y ejecutar todas las celdas. Las rutas son relativas al notebook, así que los datos quedan en `data/` en la raíz del repositorio.
 
-La primera corrida descarga unos 2 GB de PDF y tarda alrededor de 10 minutos (la mayor parte es la extracción de texto). Los PDF que ya existen en `data/pdf/` no se vuelven a descargar.
+La primera corrida descarga unos 2 GB de PDF. Según la conexión puede tardar más de una hora, y la extracción de texto toma varios minutos más. Los PDF que ya existen en `data/pdf/` no se vuelven a descargar.
 
 [↑ Volver a la tabla de contenido](#toc)
 
@@ -151,6 +159,28 @@ Resultado de la última ejecución (las salidas quedan guardadas en el notebook)
 
 ---
 
+<a id="fase-2"></a>
+# Fase 2: preprocesamiento y análisis exploratorio
+
+`scripts/eda/analisis_exploratorio.ipynb` parte de `data/corpus_fase1.csv.gz` y tiene ocho secciones:
+
+| Sección | Qué hace |
+|---|---|
+| **1. Librerías y rutas** | Imports y carpeta de datos |
+| **2. Carga y descripción general** | Tamaño, columnas y tipos del corpus |
+| **3. Valores faltantes** | Cuenta por colección las páginas sin capa de texto y las elimina |
+| **4. Limpieza del texto** | Quita portadas y encabezados repetidos, pasa a minúsculas, une palabras partidas y elimina números y signos |
+| **5. Estadísticas descriptivas** | Palabras por página, por colección y por año, y palabras más frecuentes |
+| **6. Menciones de cada término** | Busca con expresiones regulares los equivalentes en inglés de los cinco términos |
+| **7. Frecuencia por 100.000 palabras** | Frecuencias por año y por colección |
+| **8. Muestra para revisión manual** | Saca 200 menciones al azar para revisar a mano |
+
+Se ejecuta igual que la carga, desde `scripts/eda`, y tarda alrededor de un minuto. La definición de los datos está en [`docs/data/data_definition.md`](docs/data/data_definition.md) y los resultados del análisis en [`docs/data/data_summary.md`](docs/data/data_summary.md).
+
+[↑ Volver a la tabla de contenido](#toc)
+
+---
+
 <a id="salidas"></a>
 # Archivos de salida
 
@@ -159,8 +189,13 @@ Resultado de la última ejecución (las salidas quedan guardadas en el notebook)
 | `data/catalogo_fase1.csv` | Un archivo PDF (240 filas) | Metadatos y URL de cada PDF |
 | `data/corpus_fase1.csv.gz` | Una página de un PDF (26.865 filas) | Texto de entrada para la fase 2 |
 | `data/pdf/<id_registro>_<parte>.pdf` | Un archivo PDF | Copia local de los originales, no se sube al repositorio |
+| `data/corpus_fase2.csv.gz` | Una página con texto, ya limpia (25.423 filas) | Texto de entrada para la fase 3 |
+| `data/menciones_fase2.csv` | Una mención de un término | Contextos de cada término |
+| `data/frecuencias_anio_fase2.csv` | Un año de publicación (104 filas) | Serie de frecuencias por 100.000 palabras |
+| `data/frecuencias_coleccion_fase2.csv` | Una colección (6 filas) | Frecuencias por colección |
+| `data/muestra_revision_fase2.csv` | Una mención (200 filas) | Revisión manual de la precisión de los conteos |
 
-La descripción de cada columna está en el [diccionario de datos](docs/data/data_dictionary.md).
+La descripción de cada columna está en el [diccionario de datos](docs/data/data_dictionary.md) para la fase 1 y en la [definición de los datos](docs/data/data_definition.md) para la fase 2.
 
 [↑ Volver a la tabla de contenido](#toc)
 
@@ -172,9 +207,12 @@ La descripción de cada columna está en el [diccionario de datos](docs/data/dat
 | Paquete | Uso |
 |---|---|
 | `requests` | Sesión con el catálogo, reenvío de formularios y descarga de PDF |
+| `truststore` | Verificación del certificado del catálogo con los certificados del sistema operativo |
 | `beautifulsoup4` | Lectura del formulario y de las celdas de cada registro |
 | `pypdf` | Extracción del texto de cada página |
 | `pandas` | Tablas de catálogo y corpus |
+| `matplotlib` y `seaborn` | Gráficos del análisis exploratorio |
+| `scikit-learn` | Conteo de palabras con `CountVectorizer` |
 | `jupyter` | Ejecución del notebook |
 
 [↑ Volver a la tabla de contenido](#toc)
