@@ -8,7 +8,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 |---|---|---|
 | **1. Entendimiento del negocio y carga de datos** | Marco del proyecto, diccionario de datos y notebook que arma el corpus desde el catálogo de la biblioteca | Entregada |
 | **2. Preprocesamiento y análisis exploratorio** | Limpieza del texto OCR, normalización de los términos y conteos por año | Entregada |
-| **3. Modelamiento** | Series normalizadas, puntos de cambio y contextos de cada término (n-gramas, embeddings, tópicos) | Pendiente |
+| **3. Modelamiento** | Clasificación de la década de cada página con bolsa de palabras, TF-IDF, chi² y LSA; Naive Bayes y regresión logística frente a un modelo de referencia | Entregada |
 | **4. Despliegue** | Tablero con las series | Pendiente |
 | **5. Evaluación y entrega final** | Revisión contra los criterios de éxito e informe | Pendiente |
 
@@ -26,6 +26,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 - [Cómo correr la carga](#correr)
 - [Fase 1: carga de datos](#fase-1)
 - [Fase 2: preprocesamiento y análisis exploratorio](#fase-2)
+- [Fase 3: extracción de características y modelamiento](#fase-3)
 - [Archivos de salida](#salidas)
 - [Requisitos de software](#software)
 - [Advertencias conocidas](#advertencias)
@@ -46,7 +47,9 @@ uscis_agency_publications/
 │   ├── menciones_fase2.csv                # una fila por mención de un término
 │   ├── frecuencias_anio_fase2.csv         # frecuencia de cada término por año
 │   ├── frecuencias_coleccion_fase2.csv    # frecuencia de cada término por colección
-│   └── muestra_revision_fase2.csv         # 200 menciones para revisar a mano
+│   ├── muestra_revision_fase2.csv         # 200 menciones para revisar a mano
+│   ├── features/                          # características de la fase 3 (versionadas con DVC, no se suben)
+│   └── features.dvc                       # huella de DVC de data/features
 ├── docs/
 │   ├── business_understanding/
 │   │   └── project_charter.md             # marco del proyecto (fase 1)
@@ -56,15 +59,20 @@ uscis_agency_publications/
 │   │   ├── data_summary.md                # reporte del análisis exploratorio (fase 2)
 │   │   └── figuras/                       # gráficos del reporte
 │   ├── modeling/
+│   │   ├── baseline_models.md             # reporte de línea base (fase 3)
+│   │   ├── model_report.md                # reporte del modelo final (fase 3)
+│   │   └── figuras/                       # gráficos de los reportes
 │   ├── deployment/
 │   └── acceptance/
 ├── scripts/
 │   ├── data_acquisition/
 │   │   └── carga_datos.ipynb              # notebook de la fase 1
 │   ├── preprocessing/
+│   │   └── extraccion_caracteristicas.ipynb  # notebook de la fase 3
 │   ├── eda/
 │   │   └── analisis_exploratorio.ipynb    # notebook de la fase 2
 │   ├── training/
+│   │   └── modelamiento.ipynb             # notebook de la fase 3 (registra los modelos en MLflow)
 │   └── evaluation/
 ├── src/nombre_paquete/                    # paquete de la plantilla, se llena en fases siguientes
 ├── pyproject.toml
@@ -105,7 +113,7 @@ La página de USCIS bloquea las peticiones automáticas, por eso el notebook no 
 Python 3.10 o superior. Las dependencias están en `pyproject.toml`:
 
 ```bash
-pip install pandas requests truststore beautifulsoup4 pypdf matplotlib seaborn scikit-learn jupyter
+pip install pandas requests truststore beautifulsoup4 pypdf matplotlib seaborn scikit-learn dvc "mlflow==3.6.0" "sqlalchemy<2.1" jupyter
 ```
 
 El notebook también corre en Google Colab, que ya trae todo menos `pypdf` y `truststore` (`!pip install pypdf truststore`).
@@ -181,6 +189,24 @@ Se ejecuta igual que la carga, desde `scripts/eda`, y tarda alrededor de un minu
 
 ---
 
+<a id="fase-3"></a>
+# Fase 3: extracción de características y modelamiento
+
+El modelo clasifica la década de publicación de cada página a partir de su texto. Si el lenguaje de la agencia cambió con el tiempo, el texto debería bastar para ubicar la página en su década, y las palabras que más pesan en cada década muestran en qué cambió.
+
+| Notebook | Qué hace |
+|---|---|
+| `scripts/preprocessing/extraccion_caracteristicas.ipynb` | Define la década como variable objetivo, separa el 20 % de los registros para prueba, extrae bolsa de palabras, TF-IDF, selección chi² y LSA, y versiona las características con DVC |
+| `scripts/training/modelamiento.ipynb` | Entrena un modelo de referencia, Naive Bayes y dos regresiones logísticas con búsqueda de hiperparámetros, registra todo en MLflow y evalúa el modelo final |
+
+Se ejecutan en ese orden, desde su carpeta. El primero inicializa DVC la primera vez y hace los commits de las características; el segundo crea la base local de MLflow, que se consulta con `mlflow ui --backend-store-uri sqlite:///mlflow.db` desde `scripts/training`.
+
+El modelo final es la regresión logística con TF-IDF, con F1 macro de 0,699 en prueba frente a 0,015 del modelo de referencia. La comparación de modelos está en [`docs/modeling/baseline_models.md`](docs/modeling/baseline_models.md) y el detalle del modelo final en [`docs/modeling/model_report.md`](docs/modeling/model_report.md).
+
+[↑ Volver a la tabla de contenido](#toc)
+
+---
+
 <a id="salidas"></a>
 # Archivos de salida
 
@@ -194,8 +220,10 @@ Se ejecuta igual que la carga, desde `scripts/eda`, y tarda alrededor de un minu
 | `data/frecuencias_anio_fase2.csv` | Un año de publicación (104 filas) | Serie de frecuencias por 100.000 palabras |
 | `data/frecuencias_coleccion_fase2.csv` | Una colección (6 filas) | Frecuencias por colección |
 | `data/muestra_revision_fase2.csv` | Una mención (200 filas) | Revisión manual de la precisión de los conteos |
+| `data/features/` | Matrices TF-IDF, chi² y LSA de entrenamiento y prueba, partición y vocabularios | Entrada del modelamiento; se versiona con DVC (`data/features.dvc`) |
+| `scripts/training/mlflow.db` y `scripts/training/mlruns/` | Un experimento de MLflow con un registro por modelo | Hiperparámetros, métricas y modelos entrenados; no se suben al repositorio |
 
-La descripción de cada columna está en el [diccionario de datos](docs/data/data_dictionary.md) para la fase 1 y en la [definición de los datos](docs/data/data_definition.md) para la fase 2.
+La descripción de cada columna está en el [diccionario de datos](docs/data/data_dictionary.md) para la fase 1 y en la [definición de los datos](docs/data/data_definition.md) para la fase 2. Las características de la fase 3 se describen en el [reporte del modelo final](docs/modeling/model_report.md).
 
 [↑ Volver a la tabla de contenido](#toc)
 
@@ -212,7 +240,9 @@ La descripción de cada columna está en el [diccionario de datos](docs/data/dat
 | `pypdf` | Extracción del texto de cada página |
 | `pandas` | Tablas de catálogo y corpus |
 | `matplotlib` y `seaborn` | Gráficos del análisis exploratorio |
-| `scikit-learn` | Conteo de palabras con `CountVectorizer` |
+| `scikit-learn` | Conteo de palabras, extracción y selección de características, modelos y evaluación |
+| `dvc` | Versionamiento de las características |
+| `mlflow` | Registro de los experimentos y modelos |
 | `jupyter` | Ejecución del notebook |
 
 [↑ Volver a la tabla de contenido](#toc)

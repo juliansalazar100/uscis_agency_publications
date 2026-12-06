@@ -5,3 +5,5 @@ credentials*
 **/build/*
 data/pdf/
 .ipynb_checkpoints/
+mlflow.db
+mlruns/
