@@ -5,7 +5,7 @@ El modelo final de la fase 3 se despliega como un API REST con dos servicios: re
 ## Infraestructura
 
 - **Nombre del modelo:** `decada_publicacion`. Es un `Pipeline` de scikit-learn con dos pasos: `TfidfVectorizer` (palabras y bigramas, 20.000 términos, frecuencia logarítmica) y `LogisticRegression` con `C = 10`, los mismos parámetros del modelo final de la fase 3. En la fase 3 el vectorizador y el clasificador se guardaron por separado y el clasificador recibía matrices; al unirlos en un `Pipeline` el API puede recibir texto. Se reentrena con las mismas 21.696 páginas de entrenamiento y en las 3.727 de prueba obtiene una exactitud de 0,746 y un F1 macro de 0,700 (0,699 en la fase 3; la diferencia es de una página bien clasificada). Queda registrado en MLflow como modelo `decada_publicacion` (cada corrida del notebook registra una versión nueva con los mismos parámetros), en la base `scripts/training/mlflow.db`, y guardado con `joblib` en `scripts/deployment/model.joblib` (1,9 MB).
-- **Plataforma de despliegue:** un contenedor de Docker con el API en FastAPI servida por uvicorn. La imagen corre en cualquier máquina con Docker, por ejemplo el servidor del curso, y se publica en Railway, que construye la imagen a partir del `Dockerfile` del repositorio.
+- **Plataforma de despliegue:** un contenedor de Docker con el API en FastAPI servida por uvicorn. La imagen corre en cualquier máquina con Docker, por ejemplo el servidor del curso, y está publicada en Railway, que construye la imagen a partir del `Dockerfile` del repositorio: https://uscisagencypublications-production.up.railway.app (documentación interactiva en https://uscisagencypublications-production.up.railway.app/docs).
 - **Requisitos técnicos:**
   - Python 3.11, la versión con la que se entrenó el modelo. La imagen parte de `python:3.11-slim`.
   - `scikit-learn==1.9.1`, `joblib==1.5.3` y `pandas==2.3.3`, fijadas en `requirements.txt` porque un archivo de `joblib` solo se carga con la misma versión de scikit-learn que lo creó.
@@ -72,7 +72,7 @@ En `/decada` el cliente envía una lista de textos; el API los limpia con las mi
     docker logs decada_api
     ```
 
-  - En Railway: crear un proyecto desde el repositorio de GitHub y en la configuración del servicio poner `scripts/deployment` como carpeta raíz (*Root Directory*). Railway encuentra el `Dockerfile`, construye la imagen y asigna `PORT`. Después, en *Networking*, generar el dominio público del servicio.
+  - En Railway: crear un proyecto desde el repositorio de GitHub (dándole a la aplicación de Railway en GitHub acceso solo a este repositorio) y en la configuración del servicio poner `/scripts/deployment` como carpeta raíz (*Root Directory*). Railway encuentra el `Dockerfile`, construye la imagen y asigna `PORT` (8080). Después, en *Networking*, generar el dominio público del servicio con el puerto 8080. Cada push a `main` vuelve a construir y desplegar el servicio.
 - **Instrucciones de uso:** se envía un `POST` a `/decada` con una lista de textos. Con `requests`:
 
   ```python
@@ -94,7 +94,7 @@ En `/decada` el cliente envía una lista de textos; el API los limpia con las mi
   print(r.json())  # {"anios": [1892, ...], "frecuencias": [0.0, ...]}
   ```
 
-  En Railway se cambia `http://localhost:8000` por el dominio del servicio. FastAPI genera la documentación interactiva del API en `/docs`, donde se pueden probar los dos endpoints desde el navegador.
+  En Railway se cambia `http://localhost:8000` por `https://uscisagencypublications-production.up.railway.app`; por ejemplo, https://uscisagencypublications-production.up.railway.app/frecuencia?termino=undocumented%20aliens. FastAPI genera la documentación interactiva del API en `/docs`, donde se pueden probar los dos endpoints desde el navegador.
 
   En la prueba del notebook se enviaron las 3.727 páginas de prueba, primero al API corriendo con uvicorn y después al contenedor de Docker: en los dos casos las décadas que devolvió el API son las mismas que da el modelo, y el F1 macro es 0,700. Para el endpoint de frecuencias se pidió `illegals`, el único término de la fase 2 que se buscó como una palabra exacta, y la serie es igual a la de `data/frecuencias_anio_fase2.csv` en los dos casos. Una página de 1951 enviada sin limpiar quedó clasificada en 1940, la década vecina, igual que su versión limpia; es el tipo de error más frecuente del modelo (ver [model_report.md](../modeling/model_report.md)).
 - **Instrucciones de mantenimiento:**

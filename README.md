@@ -236,6 +236,8 @@ curl -X POST http://localhost:8000/decada -H "Content-Type: application/json" -d
 curl "http://localhost:8000/frecuencia?termino=illegal%20aliens"
 ```
 
+El API está publicada en Railway: https://uscisagencypublications-production.up.railway.app/docs, donde se pueden probar los dos endpoints desde el navegador.
+
 La infraestructura, las instrucciones de instalación, configuración, uso y mantenimiento y el despliegue en Railway están en [`docs/deployment/deploymentdoc.md`](docs/deployment/deploymentdoc.md).
 
 [↑ Volver a la tabla de contenido](#toc)
