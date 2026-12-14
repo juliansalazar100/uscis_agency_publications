@@ -20,6 +20,8 @@ dependencies = [
     "dvc",
     "mlflow==3.6.0",
     "sqlalchemy<2.1",
+    "fastapi",
+    "uvicorn",
     "jupyter"
 ]
 

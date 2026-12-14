@@ -9,7 +9,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 | **1. Entendimiento del negocio y carga de datos** | Marco del proyecto, diccionario de datos y notebook que arma el corpus desde el catálogo de la biblioteca | Entregada |
 | **2. Preprocesamiento y análisis exploratorio** | Limpieza del texto OCR, normalización de los términos y conteos por año | Entregada |
 | **3. Modelamiento** | Clasificación de la década de cada página con bolsa de palabras, TF-IDF, chi² y LSA; Naive Bayes y regresión logística frente a un modelo de referencia | Entregada |
-| **4. Despliegue** | Tablero con las series | Pendiente |
+| **4. Despliegue** | API con FastAPI, empaquetada en Docker: década de una página y frecuencia por año de cualquier término | Entregada |
 | **5. Evaluación y entrega final** | Revisión contra los criterios de éxito e informe | Pendiente |
 
 **El marco del proyecto (objetivo, alcance, criterios de éxito, cronograma) está en [`docs/business_understanding/project_charter.md`](docs/business_understanding/project_charter.md)** y las variables de cada tabla en [`docs/data/data_dictionary.md`](docs/data/data_dictionary.md). Este README es el manual de uso; esos documentos son el porqué.
@@ -27,6 +27,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 - [Fase 1: carga de datos](#fase-1)
 - [Fase 2: preprocesamiento y análisis exploratorio](#fase-2)
 - [Fase 3: extracción de características y modelamiento](#fase-3)
+- [Fase 4: despliegue](#fase-4)
 - [Archivos de salida](#salidas)
 - [Requisitos de software](#software)
 - [Advertencias conocidas](#advertencias)
@@ -63,6 +64,7 @@ uscis_agency_publications/
 │   │   ├── model_report.md                # reporte del modelo final (fase 3)
 │   │   └── figuras/                       # gráficos de los reportes
 │   ├── deployment/
+│   │   └── deploymentdoc.md               # despliegue e infraestructura (fase 4)
 │   └── acceptance/
 ├── scripts/
 │   ├── data_acquisition/
@@ -73,6 +75,13 @@ uscis_agency_publications/
 │   │   └── analisis_exploratorio.ipynb    # notebook de la fase 2
 │   ├── training/
 │   │   └── modelamiento.ipynb             # notebook de la fase 3 (registra los modelos en MLflow)
+│   ├── deployment/
+│   │   ├── despliegue.ipynb               # notebook de la fase 4
+│   │   ├── main.py                        # API en FastAPI
+│   │   ├── model.joblib                   # modelo final (TF-IDF y regresión logística)
+│   │   ├── corpus_api.csv.gz              # año, texto y palabras de cada página, para las frecuencias
+│   │   ├── requirements.txt               # dependencias del API
+│   │   └── Dockerfile                     # imagen de Docker del API
 │   └── evaluation/
 ├── src/nombre_paquete/                    # paquete de la plantilla, se llena en fases siguientes
 ├── pyproject.toml
@@ -113,7 +122,7 @@ La página de USCIS bloquea las peticiones automáticas, por eso el notebook no 
 Python 3.10 o superior. Las dependencias están en `pyproject.toml`:
 
 ```bash
-pip install pandas requests truststore beautifulsoup4 pypdf matplotlib seaborn scikit-learn dvc "mlflow==3.6.0" "sqlalchemy<2.1" jupyter
+pip install pandas requests truststore beautifulsoup4 pypdf matplotlib seaborn scikit-learn dvc "mlflow==3.6.0" "sqlalchemy<2.1" fastapi uvicorn jupyter
 ```
 
 El notebook también corre en Google Colab, que ya trae todo menos `pypdf` y `truststore` (`!pip install pypdf truststore`).
@@ -207,6 +216,32 @@ El modelo final es la regresión logística con TF-IDF, con F1 macro de 0,699 en
 
 ---
 
+<a id="fase-4"></a>
+# Fase 4: despliegue
+
+El modelo final se despliega como un API con dos endpoints: `POST /decada` recibe el texto de una o varias páginas y devuelve la década de publicación de cada una, y `GET /frecuencia` recibe cualquier término y devuelve su frecuencia por cada 100.000 palabras en cada año, como las series de la fase 2.
+
+| Archivo | Qué hace |
+|---|---|
+| `scripts/deployment/despliegue.ipynb` | Une el TF-IDF y la regresión logística de la fase 3 en un `Pipeline`, lo entrena con la misma partición, lo registra en MLflow como `decada_publicacion`, lo guarda en `model.joblib`, escribe el API, sus dependencias y el `Dockerfile`, y prueba el API con las páginas de prueba, primero con uvicorn y después en un contenedor de Docker |
+| `scripts/deployment/main.py` | API en FastAPI con los endpoints `POST /decada` y `GET /frecuencia` |
+| `scripts/deployment/Dockerfile` | Imagen con Python 3.11, las dependencias, el API y el modelo |
+
+Para correr el API en un contenedor, desde `scripts/deployment`:
+
+```bash
+docker build -t decada_api .
+docker run -d -p 8000:8000 --name decada_api decada_api
+curl -X POST http://localhost:8000/decada -H "Content-Type: application/json" -d '{"textos": ["texto de una página"]}'
+curl "http://localhost:8000/frecuencia?termino=illegal%20aliens"
+```
+
+La infraestructura, las instrucciones de instalación, configuración, uso y mantenimiento y el despliegue en Railway están en [`docs/deployment/deploymentdoc.md`](docs/deployment/deploymentdoc.md).
+
+[↑ Volver a la tabla de contenido](#toc)
+
+---
+
 <a id="salidas"></a>
 # Archivos de salida
 
@@ -243,6 +278,9 @@ La descripción de cada columna está en el [diccionario de datos](docs/data/dat
 | `scikit-learn` | Conteo de palabras, extracción y selección de características, modelos y evaluación |
 | `dvc` | Versionamiento de las características |
 | `mlflow` | Registro de los experimentos y modelos |
+| `joblib` | Guardado del modelo que usa el API |
+| `fastapi` y `uvicorn` | API del modelo |
+| Docker | Imagen y contenedor del API |
 | `jupyter` | Ejecución del notebook |
 
 [↑ Volver a la tabla de contenido](#toc)
