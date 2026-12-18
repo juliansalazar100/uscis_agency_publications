@@ -10,7 +10,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 | **2. Preprocesamiento y análisis exploratorio** | Limpieza del texto OCR, normalización de los términos y conteos por año | Entregada |
 | **3. Modelamiento** | Clasificación de la década de cada página con bolsa de palabras, TF-IDF, chi² y LSA; Naive Bayes y regresión logística frente a un modelo de referencia | Entregada |
 | **4. Despliegue** | API con FastAPI, empaquetada en Docker: década de una página y frecuencia por año de cualquier término | Entregada |
-| **5. Evaluación y entrega final** | Revisión contra los criterios de éxito e informe | Pendiente |
+| **5. Evaluación y entrega final** | Evaluación contra los criterios de éxito, evaluación del modelo final, vocabulario por década e informe de salida | Entregada |
 
 **El marco del proyecto (objetivo, alcance, criterios de éxito, cronograma) está en [`docs/business_understanding/project_charter.md`](docs/business_understanding/project_charter.md)** y las variables de cada tabla en [`docs/data/data_dictionary.md`](docs/data/data_dictionary.md). Este README es el manual de uso; esos documentos son el porqué.
 
@@ -28,6 +28,7 @@ El repositorio sigue la plantilla [TDSP](https://github.com/mindlab-unal/tdsp_te
 - [Fase 2: preprocesamiento y análisis exploratorio](#fase-2)
 - [Fase 3: extracción de características y modelamiento](#fase-3)
 - [Fase 4: despliegue](#fase-4)
+- [Fase 5: evaluación y entrega final](#fase-5)
 - [Archivos de salida](#salidas)
 - [Requisitos de software](#software)
 - [Advertencias conocidas](#advertencias)
@@ -66,6 +67,8 @@ uscis_agency_publications/
 │   ├── deployment/
 │   │   └── deploymentdoc.md               # despliegue e infraestructura (fase 4)
 │   └── acceptance/
+│       ├── exit_report.md                 # informe de salida (fase 5)
+│       └── figuras/                       # gráficos del informe
 ├── scripts/
 │   ├── data_acquisition/
 │   │   └── carga_datos.ipynb              # notebook de la fase 1
@@ -83,6 +86,7 @@ uscis_agency_publications/
 │   │   ├── requirements.txt               # dependencias del API
 │   │   └── Dockerfile                     # imagen de Docker del API
 │   └── evaluation/
+│       └── evaluacion.ipynb               # notebook de la fase 5
 ├── src/nombre_paquete/                    # paquete de la plantilla, se llena en fases siguientes
 ├── pyproject.toml
 └── README.md
@@ -244,6 +248,27 @@ La infraestructura, las instrucciones de instalación, configuración, uso y man
 
 ---
 
+<a id="fase-5"></a>
+# Fase 5: evaluación y entrega final
+
+`scripts/evaluation/evaluacion.ipynb` parte de los archivos de las fases anteriores y del API de la fase 4 publicada en Railway, y tiene siete secciones:
+
+| Sección | Qué hace |
+|---|---|
+| **1. Librerías y rutas** | Imports y carpeta de datos |
+| **2. Criterio 1** | Revisa que cada PDF del catálogo tenga sus páginas en el corpus |
+| **3. Criterio 2** | Lee la revisión manual de `data/muestra_revision_fase2.csv` (columna `correcta`), calcula la proporción de menciones correctas con su intervalo de confianza exacto y cuenta las menciones con texto repetido |
+| **4. Criterio 3** | Revisa la cobertura de la serie y el término dominante de cada década |
+| **5. Evaluación del modelo final** | Envía las páginas de prueba a `POST /decada` del API y las evalúa frente al modelo de referencia, con la matriz de confusión, la proporción de cada década en entrenamiento y en prueba, la distancia en años de los errores y la exactitud por colección |
+| **6. Vocabulario del control migratorio por década** | Consulta en `GET /frecuencia` del API dos familias de expresiones (entrada y permanencia irregular, y contrabando) y las pasa a frecuencia por década |
+| **7. Resultado frente a los criterios de éxito** | Tabla de resumen |
+
+Se ejecuta desde `scripts/evaluation` y tarda menos de un minuto. Los resultados y su interpretación están en [`docs/acceptance/exit_report.md`](docs/acceptance/exit_report.md).
+
+[↑ Volver a la tabla de contenido](#toc)
+
+---
+
 <a id="salidas"></a>
 # Archivos de salida
 
@@ -292,7 +317,7 @@ La descripción de cada columna está en el [diccionario de datos](docs/data/dat
 <a id="advertencias"></a>
 # Advertencias conocidas
 
-- **Calidad del OCR.** El texto es el que trae cada PDF. Hay errores de reconocimiento, sobre todo en los informes más antiguos y en las tablas, y 1.072 páginas no tienen texto (la mayoría en los documentos de la Segunda Guerra Mundial). En la fase 2 se revisa a mano una muestra de menciones antes de confiar en los conteos.
+- **Calidad del OCR.** El texto es el que trae cada PDF. Hay errores de reconocimiento, sobre todo en los informes más antiguos y en las tablas, y 1.072 páginas no tienen texto (la mayoría en los documentos de la Segunda Guerra Mundial). En la fase 5 se revisaron a mano las 200 menciones de la muestra de la fase 2 y 197 son correctas; lo que no se midió es cuántas menciones se pierden por errores del OCR.
 - **Cobertura.** La sección *Agency Publications* llega hasta 1995 y no todos los años tienen el mismo tipo de documento: hasta 1986 hay informes anuales y desde 1978 anuarios estadísticos. Por eso las frecuencias se normalizan por número de palabras y se miran también por colección.
 - **El año es el de publicación.** Sale del campo de editorial del catálogo. En los registros que cubren varios años (por ejemplo `1941-42`) se toma el primero.
 - **Dependencia del catálogo.** La carga depende de la estructura actual del EOS.Web OPAC (nombres de controles ASP.NET y de la galería de medios). Si la biblioteca cambia el sistema, las secciones 2 y 3 del notebook tendrán que ajustarse.
