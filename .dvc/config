@@ -1,4 +1,6 @@
 [core]
-    remote = data_lake
+    remote = gdrive
 ['remote "data_lake"']
     url = C:/Users/julia/data-lake
+['remote "gdrive"']
+    url = gdrive://1FwvuaG_HhyFaEX8AeIJkJ-0JRBvfYw7v
