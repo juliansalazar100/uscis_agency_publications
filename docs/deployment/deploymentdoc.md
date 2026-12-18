@@ -53,7 +53,7 @@ En `/decada` el cliente envía una lista de textos; el API los limpia con las mi
 ## Documentación del despliegue
 
 - **Instrucciones de instalación:**
-  1. Clonar el repositorio y correr antes `scripts/preprocessing/extraccion_caracteristicas.ipynb`, que crea `data/features/particion.csv`. La carpeta `data/features` se versiona con DVC pero no tiene almacenamiento remoto configurado; `data/corpus_fase2.csv.gz` sí está en el repositorio.
+  1. Clonar el repositorio y traer `data/features` (incluye `data/features/particion.csv`) con `dvc pull`, desde el remoto de DVC en Google Drive; hace falta permiso en la carpeta. Sin ese permiso, se corre `scripts/preprocessing/extraccion_caracteristicas.ipynb`, que crea esos archivos. `data/corpus_fase2.csv.gz` sí está en el repositorio.
   2. Desde `scripts/deployment`, ejecutar `despliegue.ipynb`. El notebook instala `fastapi` y `uvicorn`, entrena el modelo y escribe `model.joblib`, `main.py`, `requirements.txt` y `Dockerfile`.
   3. Construir la imagen en una máquina con Docker (en Windows, Docker Desktop con WSL 2). El notebook lo hace en su sección 7; desde una terminal:
 
